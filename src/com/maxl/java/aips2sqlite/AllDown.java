@@ -708,24 +708,52 @@ public class AllDown {
 
 			URL url = null;
 			if (language.equals("DE"))
-				url = new URL("https://www.swissdrg.org/download_file/view/1195/268");
+				// swissdrg.org retired file id 1195/268 in September 2026 -- it now answers an HTML
+				// page ("Ungueltige Datei") with status 200. 1444/1029 is the same catalogue
+				// (Fallpauschalenkatalog SwissDRG 6.0 AV 2017/2017, genehmigt) under its current id.
+				url = new URL("https://www.swissdrg.org/download_file/view/1444/1029");
 			else if (language.equals("FR"))
 				url = new URL("https://www.swissdrg.org/download_file/view/1361/447");
 			else if (language.equals("IT"))
 				url = new URL("https://www.swissdrg.org/download_file/view/1199/1031");
 			if (url!=null) {
+				// Last-good semantics: download to a scratch file and only replace the
+				// published one when the body really is an OOXML (zip) package. swissdrg.org
+				// serves an HTML error page with HTTP 200 for retired file ids, and until
+				// September 2026 that page was written over the xlsx and made XSSFWorkbook
+				// throw "Package should contain a content type part" -- aborting the run.
 				File destination = new File(file_swiss_drg_xlsx);
-				FileUtils.copyURLToFile(url, destination, 60000, 60000);
+				File scratch = new File(file_swiss_drg_xlsx + ".part");
+				FileUtils.copyURLToFile(url, scratch, 60000, 60000);
 				if (!disp)
 					pb.stopp();
 				long stopTime = System.currentTimeMillis();
-				System.out.println("\r- Downloading Swiss DRG (" + language + ") file... " + destination.length()/1024 + " kB in " + (stopTime-startTime)/1000.0f + " sec");
+				if (isZipFile(scratch)) {
+					Files.move(scratch.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING);
+					System.out.println("\r- Downloading Swiss DRG (" + language + ") file... " + destination.length()/1024 + " kB in " + (stopTime-startTime)/1000.0f + " sec");
+				} else {
+					scratch.delete();
+					System.err.println("\r- Downloading Swiss DRG (" + language + ") file... NOT an xlsx (" + url + " answered something else, probably an HTML page); "
+						+ (destination.exists() ? "keeping the previous file" : "no previous file, Swiss DRG info will be skipped"));
+				}
 			}
 		} catch (Exception e) {
 			if (!disp)
 				pb.stopp();
 			System.err.println(" Exception: in 'downSwissDRGXls'");
 			e.printStackTrace();
+		}
+	}
+
+	/** True when the file starts with the zip local-file-header magic "PK\003\004" (every xlsx/docx does). */
+	static boolean isZipFile(File f) {
+		if (f == null || !f.isFile() || f.length() < 4)
+			return false;
+		try (FileInputStream in = new FileInputStream(f)) {
+			byte[] magic = new byte[4];
+			return in.read(magic) == 4 && magic[0] == 'P' && magic[1] == 'K' && magic[2] == 3 && magic[3] == 4;
+		} catch (IOException e) {
+			return false;
 		}
 	}
 

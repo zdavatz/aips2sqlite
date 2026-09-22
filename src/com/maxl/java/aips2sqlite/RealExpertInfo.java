@@ -751,7 +751,19 @@ public class RealExpertInfo {
 				swiss_drg_file = new FileInputStream(Constants.FILE_SWISS_DRG_DE_XLSX);
 
 			// Get workbook instance for XLSX file (XSSF = Horrible SpreadSheet Format)
-			XSSFWorkbook swiss_drg_workbook = new XSSFWorkbook(swiss_drg_file);
+			XSSFWorkbook swiss_drg_workbook = null;
+			try {
+				swiss_drg_workbook = new XSSFWorkbook(swiss_drg_file);
+			} catch (Exception e) {
+				// Not an xlsx (e.g. the HTML error page swissdrg.org served for a retired
+				// file id in September 2026, "Package should contain a content type part").
+				// The Swiss DRG Zusatzentgelte are an optional enrichment of the Fachinfo
+				// DB: skip them and keep building -- a missing side file must never abort
+				// the whole run (that left mediupdatexml.oddb.org with an empty DB for a week).
+				System.err.println("\r- Processing Swiss DRG xlsx... SKIPPED, file is not a readable xlsx: " + e.getMessage());
+				swiss_drg_file.close();
+				return;
+			}
 
 			// Get "Anlage 2 und Anlage 3"
 			String zusatz_entgelt = "";
@@ -824,9 +836,10 @@ public class RealExpertInfo {
 				System.out.println("processed all Swiss DRG packages in " + (stopTime - startTime) / 1000.0f + " sec");
 			}
 		} catch (FileNotFoundException e) {
-			e.printStackTrace();
-		} catch (IOException e) {
-			e.printStackTrace();
+			System.err.println("\r- Processing Swiss DRG xlsx... SKIPPED, file missing: " + e.getMessage());
+		} catch (Exception e) {
+			// Same rule as above: Swiss DRG is optional, log and carry on.
+			System.err.println("\r- Processing Swiss DRG xlsx... SKIPPED: " + e);
 		}
 	}
 

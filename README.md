@@ -157,7 +157,7 @@ currently the only working source.
 | api.refdata.ch | Refdata Partner SOAP web service (GLN data, requires REFDATA_API_KEY) |
 | www.spezialitaetenliste.ch | BAG Spezialitätenliste XMLPublications ZIP |
 | epl.bag.admin.ch | BAG FHIR NDJSON, `/static/sl/publication/fhir/foph-sl-publication-latest-<lang>.ndjson` (alternative to Preparations XML, see below) |
-| www.swissdrg.org | SwissDRG Excel files |
+| www.swissdrg.org | SwissDRG Excel files (Fallpauschalenkatalog 6.0/2017, optional: a missing or non-xlsx download is skipped with a warning, never fatal) |
 | raw.githubusercontent.com | EPha interactions CSV, products JSON, ATC codes CSV (zdavatz/oddb2xml_files) |
 
 ### Build (Java/Gradle infrastructure)
