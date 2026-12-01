@@ -151,7 +151,7 @@ currently the only working source.
 | Domain | Description |
 |--------|-------------|
 | download.swissmedicinfo.ch | AIPS XML (Fachinfo/Patinfo documents) |
-| www.swissmedic.ch | Authorized packages XLSX (Zugelassene Packungen) |
+| www.swissmedic.ch | Authorized packages XLSX (Zugelassene Packungen), linked from [verzeichnisse-humanarzneimittel](https://www.swissmedic.ch/de/therapeutic-products-lists-data/listen-und-verzeichnisse/verzeichnisse-humanarzneimittel.html) since the new website of 01.12.2026; a download older than the cached list ("Stand" date) is refused |
 | swissindex.refdata.ch | Swissindex Pharma SOAP web service (pharmacode data) |
 | files.refdata.ch | Refdata Articles ZIP and MedicinalDocuments AllHtml ZIP |
 | api.refdata.ch | Refdata Partner SOAP web service (GLN data, requires REFDATA_API_KEY) |
