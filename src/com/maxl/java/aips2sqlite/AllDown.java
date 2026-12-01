@@ -69,6 +69,7 @@ import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
 
 import org.apache.commons.io.FileUtils;
+import org.apache.commons.io.IOUtils;
 import org.apache.commons.net.ftp.FTP;
 import org.apache.commons.net.ftp.FTPClient;
 import org.apache.commons.net.ftp.FTPFile;
@@ -165,6 +166,46 @@ public class AllDown {
 		}
 	}
 
+	/** The page the Swissmedic lists hang off since the new Swissmedic website of 01.12.2026. */
+	static final String SWISSMEDIC_LISTING_URL = "https://www.swissmedic.ch/de/therapeutic-products-lists-data/listen-und-verzeichnisse/verzeichnisse-humanarzneimittel.html";
+
+	/**
+	 * The download URL of a Swissmedic list, read off the listing page by its
+	 * file name (e.g. "zugelassene-packungen-ham"). The new website links the
+	 * lists as /dam/jcr:<uuid>/<name>_de_fr.<hash>.xlsx and the hash changes
+	 * with every update, so the URL cannot be hard-coded any more.
+	 */
+	static String swissmedicListUrl(String fileName) throws IOException {
+		String html = IOUtils.toString(new URL(SWISSMEDIC_LISTING_URL), "UTF-8");
+		java.util.regex.Matcher m = java.util.regex.Pattern
+			.compile("href=\"([^\"]*" + java.util.regex.Pattern.quote(fileName) + "[^\"]*\\.xlsx?)\"", java.util.regex.Pattern.CASE_INSENSITIVE)
+			.matcher(html);
+		if (!m.find())
+			throw new IOException("no link to " + fileName + " on " + SWISSMEDIC_LISTING_URL);
+		String href = m.group(1).replace("&amp;", "&");
+		return href.startsWith("http") ? href : "https://www.swissmedic.ch" + href;
+	}
+
+	/** The "Stand / Etat au: dd.mm.yyyy" date in a Swissmedic list's header, or null. */
+	static java.time.LocalDate swissmedicStand(File xlsx) {
+		if (!isZipFile(xlsx))
+			return null;
+		try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(xlsx)) {
+			ZipEntry e = zip.getEntry("xl/sharedStrings.xml");
+			if (e == null)
+				return null;
+			String strings = IOUtils.toString(zip.getInputStream(e), "UTF-8");
+			java.util.regex.Matcher m = java.util.regex.Pattern
+				.compile("Stand\\s*/\\s*[E\u00c9]tat au:?\\s*(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})")
+				.matcher(strings);
+			if (!m.find())
+				return null;
+			return java.time.LocalDate.of(Integer.parseInt(m.group(3)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(1)));
+		} catch (Exception ex) {
+			return null;
+		}
+	}
+
 	public void downPackungenXls(String file_packages_xls) {
 		boolean disp = false;
 		ProgressBar pb = new ProgressBar();
@@ -179,22 +220,37 @@ public class AllDown {
 				pb.start();
 			}
 
-			// URL url = new URL("http://www.swissmedic.ch/daten/00080/00251/index.html?lang=de&download=NHzLpZeg7t,lnp6I0NTU042l2Z6ln1acy4Zn4Z2qZpnO2Yuq2Z6gpJCDdH56fWym162epYbg2c_JjKbNoKSn6A--&.xls");
-			// URL url = new URL("https://www.swissmedic.ch/arzneimittel/00156/00221/00222/00230/index.html?lang=de&download=NHzLpZeg7t,lnp6I0NTU042l2Z6ln1acy4Zn4Z2qZpnO2Yuq2Z6gpJCDdHx7hGym162epYbg2c_JjKbNoKSn6A");
-			// URL url = new URL("https://www.swissmedic.ch/dam/swissmedic/de/dokumente/listen/excel-version_zugelasseneverpackungen.xlsx.download.xlsx/excel-version_zugelasseneverpackungen.xlsx");
-			URL url = new URL("https://www.swissmedic.ch/dam/swissmedic/de/dokumente/internetlisten/zugelassene_packungen_human.xlsx.download.xlsx/zugelassene_packungen_ham.xlsx");
-			// URL url = new URL("https://www.swissmedic.ch/dam/swissmedic/de/dokumente/internetlisten/zugelassene_packungen_ham.xlsx.download.xlsx/Zugelassene_Packungen%20HAM_31012019.xlsx");
+			// Swissmedic moved to a new website on 01.12.2026: every old
+			// /dam/swissmedic/... URL answers 404 and the list is linked by file
+			// name from SWISSMEDIC_LISTING_URL. The same day the new site served the
+			// list dated 28.02.2026 after the old one had served 31.10.2026, so the
+			// download goes to a scratch file and replaces the cached list only when
+			// it is an xlsx whose "Stand" is not older than the cached one's -- the
+			// cached file in downloads/ is the last good copy.
+			URL url = new URL(swissmedicListUrl("zugelassene-packungen-ham"));
 			File destination = new File(file_packages_xls);
-			FileUtils.copyURLToFile(url, destination, 60000, 60000);
+			File scratch = new File(file_packages_xls + ".part");
+			FileUtils.copyURLToFile(url, scratch, 60000, 60000);
 
 			if (!disp)
 				pb.stopp();
 			long stopTime = System.currentTimeMillis();
-			System.out.println("\r- Downloading Packungen file... " + destination.length()/1024 + " kB in " + (stopTime-startTime)/1000.0f + " sec");
+			java.time.LocalDate stand = swissmedicStand(scratch);
+			java.time.LocalDate kept = swissmedicStand(destination);
+			if (!isZipFile(scratch)) {
+				scratch.delete();
+				System.err.println("\r- Downloading Packungen file... NOT an xlsx (" + url + "); keeping the previous file dated " + kept);
+			} else if (stand != null && kept != null && stand.isBefore(kept)) {
+				scratch.delete();
+				System.err.println("\r- Downloading Packungen file... " + url + " is dated " + stand + ", older than the cached list dated " + kept + "; keeping the cached one");
+			} else {
+				Files.move(scratch.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING);
+				System.out.println("\r- Downloading Packungen file... " + destination.length()/1024 + " kB in " + (stopTime-startTime)/1000.0f + " sec, Stand " + stand);
+			}
 		} catch (Exception e) {
 			if (!disp)
 				pb.stopp();
-			System.err.println(" Exception: in 'downPackungenXls'");
+			System.err.println(" Exception: in 'downPackungenXls' -- keeping the previous file " + file_packages_xls + " dated " + swissmedicStand(new File(file_packages_xls)));
 			e.printStackTrace();
 		}
 	}
