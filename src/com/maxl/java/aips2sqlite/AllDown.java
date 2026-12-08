@@ -177,8 +177,18 @@ public class AllDown {
 	 */
 	static String swissmedicListUrl(String fileName) throws IOException {
 		String html = IOUtils.toString(new URL(SWISSMEDIC_LISTING_URL), "UTF-8");
+		// Swissmedic renames the files between updates: on 01.12.2026 the list was
+		// "zugelassene-packungen-ham_de_fr.<hash>.xlsx", a week later
+		// "Zugelassene_Packungen%20HAM_30112026.<hash>.xlsx". Match the words of
+		// fileName in order, with any of - _ space or %20 between them.
+		StringBuilder words = new StringBuilder();
+		for (String w : fileName.split("[-_\\s]+")) {
+			if (words.length() > 0)
+				words.append("(?:[-_\\s]|%20)+");
+			words.append(java.util.regex.Pattern.quote(w));
+		}
 		java.util.regex.Matcher m = java.util.regex.Pattern
-			.compile("href=\"([^\"]*" + java.util.regex.Pattern.quote(fileName) + "[^\"]*\\.xlsx?)\"", java.util.regex.Pattern.CASE_INSENSITIVE)
+			.compile("href=\"([^\"]*/" + words + "[^\"/]*\\.xlsx?)\"", java.util.regex.Pattern.CASE_INSENSITIVE)
 			.matcher(html);
 		if (!m.find())
 			throw new IOException("no link to " + fileName + " on " + SWISSMEDIC_LISTING_URL);

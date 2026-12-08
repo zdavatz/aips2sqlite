@@ -48,6 +48,13 @@ public class BaseDataParser {
 
         System.out.print("Processing packages xlsx (sequence)... ");
 
+        // A failed download keeps the cached file; if that cached copy is itself
+        // not an xlsx (e.g. an HTML error page an older release stored), say so
+        // instead of dying inside POI with "content type part [M1.13]".
+        if (!AllDown.isZipFile(new java.io.File(Constants.FILE_PACKAGES_XLSX)))
+            throw new IOException(Constants.FILE_PACKAGES_XLSX + " is not an xlsx file - delete it and run again with downloads enabled, "
+                + "or put the 'Zugelassene Packungen' xlsx from " + AllDown.SWISSMEDIC_LISTING_URL + " there by hand");
+
         // Load Swissmedic xls file
         FileInputStream packages_file = new FileInputStream(Constants.FILE_PACKAGES_XLSX);
         // Get workbook instance for XLSX file (XSSF = Horrible SpreadSheet Format)

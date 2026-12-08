@@ -30,8 +30,8 @@ what actually ships), then push a matching tag:
 ```
 make aips2sqlite
 cp build/libs/aips2sqlite.jar jars/aips2sqlite.jar
-git commit -am "Release 1.0.5"
-git tag v1.0.5 && git push origin master v1.0.5
+git commit -am "Release 1.0.6"
+git tag v1.0.6 && git push origin master v1.0.6
 ```
 
 The tag triggers `.github/workflows/release.yml`, which smoke-tests the
@@ -151,7 +151,7 @@ currently the only working source.
 | Domain | Description |
 |--------|-------------|
 | download.swissmedicinfo.ch | AIPS XML (Fachinfo/Patinfo documents) |
-| www.swissmedic.ch | Authorized packages XLSX (Zugelassene Packungen), linked from [verzeichnisse-humanarzneimittel](https://www.swissmedic.ch/de/therapeutic-products-lists-data/listen-und-verzeichnisse/verzeichnisse-humanarzneimittel.html) since the new website of 01.12.2026; a download older than the cached list ("Stand" date) is refused |
+| www.swissmedic.ch | Authorized packages XLSX (Zugelassene Packungen), linked from [verzeichnisse-humanarzneimittel](https://www.swissmedic.ch/de/therapeutic-products-lists-data/listen-und-verzeichnisse/verzeichnisse-humanarzneimittel.html) since the new website of 01.12.2026. The file name changes between updates (`zugelassene-packungen-ham_de_fr.<hash>.xlsx` on 01.12., `Zugelassene_Packungen%20HAM_30112026.<hash>.xlsx` a week later), so the link is matched by its words with any of `-`, `_`, space or `%20` between them; a download older than the cached list ("Stand" date) is refused |
 | swissindex.refdata.ch | Swissindex Pharma SOAP web service (pharmacode data) |
 | files.refdata.ch | Refdata Articles ZIP and MedicinalDocuments AllHtml ZIP |
 | api.refdata.ch | Refdata Partner SOAP web service (GLN data, requires REFDATA_API_KEY) |
